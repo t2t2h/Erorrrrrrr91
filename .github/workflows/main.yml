@@ -1,0 +1,70 @@
+
+name: SayyidHusseinMenu Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sayyid-hussein-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Theos Dylib
+    runs-on: macos-14
+    timeout-minutes: 30
+
+    steps:
+      - name: Start Build
+        run: echo "Starting SayyidHusseinMenu Build..."
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check Files
+        run: |
+          echo "Checking project files"
+          ls -la
+          test -f Makefile
+          test -f Tweak.xm
+
+      - name: Install Dependencies
+        run: |
+          brew install ldid opus
+
+      - name: Install Theos
+        run: |
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
+
+      - name: Build Dylib
+        run: |
+          export THEOS="$HOME/theos"
+          make clean
+          make V=1
+
+      - name: Check Build Output
+        if: success()
+        run: |
+          find .theos -type f -name "*.dylib"
+
+      - name: Upload Dylib
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SayyidHusseinMenu-Dylib
+          path: .theos/obj/**/*.dylib
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build Failed Notice
+        if: failure()
+        run: |
+          echo "BUILD FAILED - Check the logs above"
