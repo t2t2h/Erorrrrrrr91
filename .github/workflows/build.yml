@@ -1,0 +1,58 @@
+
+name: SayyidHusseinMenu
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Dylib
+    runs-on: macos-14
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Files
+        run: |
+          ls -la
+          test -f Makefile
+          test -f Tweak.xm
+
+      - name: Install Dependencies
+        run: |
+          brew install ldid opus
+          echo "OPUS_PREFIX=$(brew --prefix opus)" >> "$GITHUB_ENV"
+
+      - name: Install Theos
+        run: |
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
+
+      - name: Compile
+        run: |
+          export THEOS="$HOME/theos"
+          export CPATH="$OPUS_PREFIX/include"
+          export LIBRARY_PATH="$OPUS_PREFIX/lib"
+          make clean
+          make V=1
+
+      - name: Locate Dylib
+        run: |
+          find .theos -name "*.dylib" -print
+          test -n "$(find .theos -name '*.dylib' -print -quit)"
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SayyidHusseinMenu
+          path: .theos/obj/**/*.dylib
+          if-no-files-found: error
+          retention-days: 14
